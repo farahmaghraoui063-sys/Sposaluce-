@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+</head>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sposaluce - Carte Privilège</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
+
+        body {
+            background-color: #ffffff;
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Playfair Display', serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: #b38728;
+            touch-action: none;
+        }
+
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .content {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 30px;
+            backdrop-filter: blur(5px);
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            margin: 0;
+            letter-spacing: 6px;
+            font-weight: 700;
+            background: linear-gradient(to right, #bf953f, #fcf6ba, #b38728, #fbf5b7, #aa771c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tagline {
+            font-style: italic;
+            font-size: 1rem;
+            color: #8c6a3d;
+            margin-bottom: 40px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .circle-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .circle {
+            width: 80px;
+            height: 80px;
+            border: 1.5px solid #d4af37;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            background: #fff;
+            transition: all 0.6s ease;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(212, 175, 55, 0.1);
+        }
+
+        .circle.active {
+            background: radial-gradient(circle, #ffffff 0%, #fcf6ba 50%, #bf953f 100%);
+            border-color: #fff;
+            box-shadow: 0 0 20px rgba(191, 149, 63, 0.6);
+            transform: scale(1.1);
+        }
+
+        .order-txt { font-size: 10px; color: #d4af37; }
+        .active .order-txt { color: #5d4037; font-weight: bold; }
+        
+        .order-num { font-size: 20px; color: #d4af37; }
+        .active .order-num { color: #5d4037; font-weight: bold; }
+
+        .date-label {
+            font-size: 9px;
+            margin-top: 8px;
+            color: #8c6a3d;
+            font-family: sans-serif;
+            height: 12px;
+        }
+
+        #discount-modal {
+            display: none;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border: 2px solid #d4af37;
+            border-radius: 20px;
+            z-index: 100;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(0,0,0,0.2);
+        }
+
+        #discount-modal h2 { color: #b38728; margin-top: 0; }
+        .code { font-size: 24px; font-weight: bold; color: #5d4037; border: 1px dashed #d4af37; padding: 10px; margin: 15px 0; }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="content">
+        <h1>SPOSALUCE</h1>
+        <p class="tagline">L'élégance faite pour les reines</p>
+
+        <div class="grid" id="grid"></div>
+
+        <p style="font-size: 0.9rem; color: #aa771c;">Complétez 7 commandes pour un cadeau royal</p>
+    </div>
+
+    <div id="discount-modal">
+        <h2>Félicitations Majesté!</h2>
+        <p>Voici votre code privilège :</p>
+        <div class="code">QUEEN-15-OFF</div>
+        <button onclick="document.getElementById('discount-modal').style.display='none'" style="background: #b38728; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px;">Fermer</button>
+    </div>
+
+    <script>
+        // رابط صوت ملكي بديل وأكثر استقراراً
+        const royalSound = new Audio("https://actions.google.com/sounds/v1/foley/brass_fanfare.ogg");
+
+        let lastActive = 0;
+        const grid = document.getElementById('grid');
+
+        for (let i = 1; i <= 7; i++) {
+            grid.innerHTML += `
+                <div class="circle-wrapper">
+                    <div class="circle" id="c-${i}" onclick="activate(${i})">
+                        <span class="order-txt">Commande</span>
+                        <span class="order-num">${i}</span>
+                    </div>
+                    <div class="date-label" id="d-${i}"></div>
+                </div>
+            `;
+        }
+
+        function activate(step) {
+            // تفعيل الصوت في الخلفية مع أول ضغطة ليتم السماح به لاحقاً
+            if (lastActive === 0) {
+                royalSound.play().then(() => {
+                    royalSound.pause();
+                    royalSound.currentTime = 0;
+                }).catch(e => console.log("Audio waiting for user interaction"));
+            }
+
+            const el = document.getElementById(`c-${step}`);
+            if (el.classList.contains('active')) return;
+            if (step !== lastActive + 1) {
+                alert("Veuillez suivre l'ordre des commandes, Majesté.");
+                return;
+            }
+            el.classList.add('active');
+            lastActive = step;
+            const now = new Date();
+            document.getElementById(`d-${step}`).innerText = now.toLocaleDateString('fr-FR') + ' ' + now.getHours() + ':' + (now.getMinutes()<10?'0':'') + now.getMinutes();
+            
+            if (step === 7) {
+                setTimeout(() => { 
+                    document.getElementById('discount-modal').style.display = 'block';
+                    royalSound.play(); // الآن سيشتغل بالتأكيد
+                }, 600);
+            }
+        }
+
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor(x, y, isMouse = false) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * (isMouse ? 7 : 3) + 1.5;
+                this.speedX = Math.random() * 2 - 1;
+                this.speedY = Math.random() * 1 - 0.3;
+                
+                const goldColors = [
+                    'rgba(184, 134, 11, ', 
+                    'rgba(218, 165, 32, ', 
+                    'rgba(139, 101, 8, '
+                ];
+                this.colorBase = goldColors[Math.floor(Math.random() * goldColors.length)];
+                this.opacity = isMouse ? 0.9 : 0.6;
+                this.life = isMouse ? 70 : 130;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.life--;
+                this.opacity -= 0.01;
+            }
+            draw() {
+                ctx.fillStyle = this.colorBase + this.opacity + ')';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initBackground() {
+            if (particles.length < 40) {
+                particles.push(new Particle(Math.random() * canvas.width, Math.random() * canvas.height));
+            }
+        }
+
+        function handleMove(e) {
+            const x = e.touches ? e.touches[0].clientX : e.clientX;
+            const y = e.touches ? e.touches[0].clientY : e.clientY;
+            for (let i = 0; i < 10; i++) { // زيادة كثافة الموجة
+                particles.push(new Particle(x, y, true));
+            }
+        }
+
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('touchmove', handleMove);
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            initBackground();
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0 || particles[i].opacity <= 0) {
+                    particles.splice(i, 1);
+                    i--;
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>
+
+<body>
+  
+</body>
+
+      </html>
